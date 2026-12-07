@@ -48,3 +48,9 @@ SNAPMAN:
 .globl SNAPMANLEN
 SNAPMANLEN:	equ $-SNAPMAN
 
+.globl CHECKPOINT
+CHECKPOINT:
+.incbin "checkpoint.module"
+.globl CHECKPOINTLEN
+CHECKPOINTLEN:	equ $-CHECKPOINT
+

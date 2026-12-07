@@ -62,9 +62,10 @@ F_nmihandler:
 	call CLEAR42
 	ld hl, STR_nmimenu	; title
 	call PRINT42
-	ld hl, MENU_nmi		; generate the menu
+	call F_checkpoint_menu
+	push hl
 	call F_genmenu
-	ld hl, MENU_nmi
+	pop hl
 	call F_getmenuopt	; act on user keypress
 	jr nz, .menuloop1	; routines set Z if they want to exit
 
@@ -284,11 +285,41 @@ F_exit:
 	xor a			; set zero flag
 	ret
 
-MENU_nmi:
+F_checkpoint_menu:
+	ld hl, 0xF901
+	rst MODULECALL_NOPAGE
+	ld hl, MENU_nmi_empty
+	ret c
+	or a
+	ret z
+	ld hl, MENU_nmi_saved
+	ret
+
+F_restore_checkpoint:
+	ld hl, 0xF902
+	rst MODULECALL_NOPAGE
+	ret nc
+	xor a
+	ret
+
+MENU_nmi_saved:
+	defw STR_config,F_config
+	defw STR_rom,F_rom
+	defw STR_loader,F_loader
+	defw STR_snapshot,F_snapshot
+	defw STR_exit,F_exit
+	defw STR_checkpoint_restore,F_restore_checkpoint
+	defw 0,0
+
+MENU_nmi_empty:
 	defw	STR_config,F_config
 	defw	STR_rom,F_rom
 	defw	STR_loader,F_loader
 	defw	STR_snapshot,F_snapshot
 	defw	STR_exit,F_exit
+	defw	STR_checkpoint_empty,F_exit
 	defw	0,0
+
+STR_checkpoint_restore: defb "Exit and Restore Last Checkpoint",0
+STR_checkpoint_empty:   defb "Exit (No Checkpoint Saved)",0
 

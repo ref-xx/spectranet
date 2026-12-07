@@ -155,15 +155,16 @@ F_writepages:
 	call F_FlashWriteBlock
 	jr c, .writefailed
 	
-	; restore pages 9-11 from shadow copy
-	ld hl, STR_page9
-	call F_print
+	; Page 9 is only used for the checkpoint module when it is free or
+	; already has the checkpoint module. Preserve any other user data.
 	ld a, LOWEST_MODULE+5
 	call F_setpageB
 	ld a, FLASH_COPY_PAGES+1
 	call F_setpageA
-	call F_writepageAtopageB
+	call F_install_checkpoint
 	jr c, .writefailed
+
+	; Restore pages 10 and 11 from their shadow copies.
 	
 	ld hl, STR_pageA
 	call F_print
@@ -187,6 +188,39 @@ F_writepages:
 	ld hl, STR_writefailed
 	call F_print
 	jp F_exit
+
+F_install_checkpoint:
+	ld hl, 0x1000
+	ld a, (hl)
+	cp 0xAA
+	jr nz, .checkempty
+	inc hl
+	ld a, (hl)
+	cp 0xF9
+	jr z, .install
+	jr .preserve
+.checkempty:
+	ld bc, 0x1000
+.nextbyte:
+	ld a, (hl)
+	inc a
+	jr nz, .preserve
+	inc hl
+	dec bc
+	ld a, b
+	or c
+	jr nz, .nextbyte
+.install:
+	ld hl, STR_checkpoint
+	call F_print
+	ld hl, CHECKPOINT
+	ld de, 0x2000
+	ld bc, CHECKPOINTLEN
+	jp F_FlashWriteBlock
+.preserve:
+	ld hl, STR_page9
+	call F_print
+	jp F_writepageAtopageB
 
 .globl F_writepageAtopageB
 F_writepageAtopageB:
@@ -268,7 +302,8 @@ STR_config:	defb "Adding config module",NEWLINE,0
 STR_snapman:	defb "Adding snapman module",NEWLINE,0
 STR_writefailed: defb "Write failed.",NEWLINE,0
 
-STR_page9:	defb "Restoring page 9", NEWLINE,0
+STR_checkpoint: defb "Adding checkpoint module",NEWLINE,0
+STR_page9:	defb "Restoring occupied page 9",NEWLINE,0
 STR_pageA:	defb "Restoring page A", NEWLINE,0
 STR_pageB:	defb "Restoring page B", NEWLINE,0
 

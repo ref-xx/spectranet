@@ -106,13 +106,9 @@ F_copyrxbuf:
 	ld (v_sockptr), hl	; Save the current socket register pointer
 	ld a, h
 	sub Sn_MR / 256		; derive socket number
-	bit 1, a		; upper page or lower page?
-	jr nz, .upperpage1
-	ld a, RX_LWRDATAPAGE	; W5100 phys. address 0x6000
-	call F_setpageA
-	jr .willitblend1
-.upperpage1:
-	ld a, RX_UPRDATAPAGE	; W5100 phys. address 0x7000
+	and 2			; sockets 2 and 3 use the upper page
+	rrca
+	add a, RX_LWRDATAPAGE
 	call F_setpageA
 
 	; Does the circular buffer wrap around?
@@ -132,7 +128,7 @@ F_copyrxbuf:
 	call F_getbaseaddr	; hl now = source address
 	pop de			; retrieve destination address
 	ld (v_copylen), bc	; preserve length
-	ldir			; copy buffer contents
+	call F_copyrx_fast
 
 .completerx1:
 	ld a, REGPAGE		; Registers are in W5100 physmem 0x0000
@@ -170,7 +166,7 @@ F_copyrxbuf:
 	call F_getbaseaddr	; hl is now source address
 	pop de			; destination buffer now in DE
 	ld bc, (v_copied)	; first chunk length now in BC
-	ldir			; copy chunk
+	call F_copyrx_fast
 	ld a, h			; roll HL back 0x0800
 	sub 0x08
 	ld h, a
@@ -181,10 +177,33 @@ F_copyrxbuf:
 	ld b, h
 	ld c, l
 	pop hl			; retrieve address
-	ldir			; transfer remainder
+	call F_copyrx_fast
 	jr .completerx1		; done
 
 ;============================================================================
+; Copy BC bytes from HL to DE. BC is zero on return.
+; The TAP trap temporarily tags v_trapfd with bit 7 during payload reads.
+F_copyrx_fast:
+	ld a, c
+	and 0xE0
+	or b
+	jr z, .tailrx
+	.rept 32
+	ldi
+	.endr
+	ld a, (v_trapfd)
+	or a
+	jp p, F_copyrx_fast
+	xor 7
+	ld (v_trapfd), a
+	out (254), a
+	jr F_copyrx_fast
+.tailrx:
+	or c
+	ret z
+	ldir
+	ret
+
 ; F_copytxbuf:
 ; Copy the receive buffer to a location in memory, set hardware registers
 ; to send the buffer contents. 
@@ -239,13 +258,9 @@ F_copytxbuf:
 .setpage2:
 	ld a, h
 	sub Sn_MR / 256		; derive socket number
-	bit 1, a		; upper page or lower page?
-	jr nz, .upperpage2
-	ld a, TX_LWRDATAPAGE	; W5100 phys. address 0x4000
-	call F_setpageA
-	jr .willitblend2
-.upperpage2:
-	ld a, TX_UPRDATAPAGE	; W5100 phys. address 0x5000
+	and 2			; sockets 2 and 3 use the upper page
+	rrca
+	add a, TX_LWRDATAPAGE
 	call F_setpageA
 
 	; add de (offset) and bc (length) and see if it's >0x0800, in

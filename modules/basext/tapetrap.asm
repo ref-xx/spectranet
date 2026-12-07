@@ -74,8 +74,6 @@ DEFAULTTRAPBLOCK:
 .globl F_releasetrap
 F_releasetrap:
 	push ix
-	ld a, 1
-	out (254), a
 	ld a, (v_trapfd)
 	call VCLOSE		; close the file
 	call DISABLETRAP	; disable the tape trap address
@@ -126,10 +124,9 @@ F_loadbytes_nopush:		; (if IX has already been pushed)
 	ld h, b			; remaining length in HL
 	ld l, c
 .readloop4:
-	ld a, (v_trapfd)
 	push hl
 	push ix
-	call READ
+	call F_read_tape_payload
 	pop ix
 	pop hl
 	jr c, .cleanuperror24
@@ -169,12 +166,35 @@ F_loadbytes_nopush:		; (if IX has already been pushed)
 	call F_releasetrap
 	pop de			; restore stack
 	pop ix
-	ld a, 2
-	out (254), a		; for debugging
 	ld (ix+2), 0		; ensure C is cleared
 	jp PAGETRAPRETURN
 
-J_trapreturn:
+; READ receives the real descriptor in A. Use its otherwise idle slot
+; to pass the stripe colour to the fixed-page W5100 copy routine.
+; The caller already saves HL and IX. Preserve the READ result and carry.
+F_read_tape_payload:
+	push bc
+	ld bc, CTRLREG
+	in a, (c)
+	and 7
+	pop bc
+	push af
+	ld a, (v_trapfd)
+	push af
+	ld a, 0x81		; bit 7 tags an active payload, border starts blue
+	ld (v_trapfd), a
+	pop af
+	push af
+	call READ
+	push af
+	pop hl
+	pop af
+	ld (v_trapfd), a
+	pop af
+	out (254), a		; restore the border even if READ failed
+	push hl
+	pop af
+	ret
 
 ;---------------------------------------------------------------------------	
 J_cleanup_traperr:

@@ -1,4 +1,4 @@
-SUBDIRS = snapman messages config basext streams allram
+SUBDIRS = snapman messages config basext streams allram checkpoint
 
 .PHONY: subdirs $(SUBDIRS)
 

@@ -19,7 +19,7 @@ INSCFGTZX = insconfig.tzx
 INSCFGTAP = insconfig.tap
 
 BASEDEPS = page0.bin page1.bin page2.bin page3.bin jumptable.bin
-MODDEPS = basext.module streams.module msgrom.module config.module snapman.module
+MODDEPS = basext.module streams.module msgrom.module config.module snapman.module checkpoint.module
 
 INSTADDR = 27000
 BIN2TAPE = ../utils/bin2tape
